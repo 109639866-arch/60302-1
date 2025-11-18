@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>前線突擊：鋼鐵堡壘</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0d1117;
+            color: #e4e7eb;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 900px;
+            height: 100%;
+            max-height: 600px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid #30363d;
+            border-radius: 12px;
+            background-color: #161b22;
+            position: relative;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+        }
+
+        canvas {
+            background-color: #010409;
+            width: 100%;
+            height: 100%;
+            border-bottom-left-radius: 10px;
+            border-bottom-right-radius: 10px;
+        }
+
+        .game-ui {
+            width: 100%;
+            padding: 10px;
+            background-color: #21262d;
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: inset 0 -2px 5px rgba(0, 0, 0, 0.2);
+        }
+        .ui-section {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Menu Styles */
+        .game-modal {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(13, 17, 23, 0.95);
+            padding: 40px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+            z-index: 100;
+            animation: fadeIn 0.5s ease-in-out;
+            max-width: 80%;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translate(-50%, -50%) scale(0.9); }
+            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+        }
+
+        .title-text {
+            font-size: 2.5rem;
+            font-weight: 700;
+            color: #58a6ff;
+            text-shadow: 0 0 10px #58a6ff;
+            margin-bottom: 20px;
+        }
+
+        .button {
+            padding: 10px 20px;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #0d1117;
+            background-color: #58a6ff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        }
+        .button:hover:not(:disabled) {
+            background-color: #79c0ff;
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.4);
+            transform: translateY(-2px);
+        }
+        .button:active:not(:disabled) {
+            background-color: #388bfd;
+            transform: translateY(0);
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        .button:disabled {
+            background-color: #444c56;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        /* Shop Specific Styles */
+        .shop-list {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .shop-item {
+            background-color: #21262d;
+            border: 2px solid #30363d;
+            border-radius: 8px;
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            text-align: left;
+        }
+        .item-details h4 {
+            font-weight: 700;
+            color: #79c0ff;
+            font-size: 1.1rem;
+        }
+        .item-details p {
+            font-size: 0.9rem;
+            color: #8b949e;
+        }
+
+        /* Stat Bar Styles (unchanged) */
+        .stat-bar-container {
+            width: 150px;
+            height: 20px;
+            background-color: #444c56;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid #636e7b;
+            position: relative;
+        }
+
+        .stat-bar {
+            height: 100%;
+            transition: width 0.2s ease-out;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+        }
+
+        .health-bar { background-color: #f85149; z-index: 1; }
+        .shield-bar { background-color: #58a6ff; z-index: 2; }
+        .overheat-bar { background-color: #fcd95c; }
+        .ammo-bar { background-color: #7ee787; }
+
+        .game-message {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 10px 20px;
+            border-radius: 20px;
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            pointer-events: none;
+        }
+
+        #emp-effect {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0);
+            pointer-events: none;
+            transition: background-color 0.1s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-100 flex items-center justify-center">
+
+    <!-- 主選單 -->
+    <div id="start-menu" class="game-modal hidden">
+        <h1 class="title-text">前線突擊：鋼鐵堡壘</h1>
+        <p class="mb-6">利用你的機槍，抵禦一波波的機械敵人！</p>
+        <button id="start-button" class="button text-lg">開始遊戲</button>
+    </div>
+
+    <!-- 遊戲結束選單 -->
+    <div id="game-over-menu" class="game-modal hidden">
+        <h1 class="title-text">遊戲結束</h1>
+        <p id="score-text" class="mb-4 text-xl"></p>
+        <p id="reason-text" class="mb-6 text-sm text-gray-400"></p>
+        <button id="restart-button" class="button text-lg">重新開始</button>
+    </div>
+
+    <!-- 補給商店選單 -->
+    <div id="shop-menu" class="game-modal hidden" style="width: 450px;">
+        <h2 class="title-text text-2xl mb-4">補給商店</h2>
+        <p class="mb-4 text-xl">目前分數 (貨幣): <span id="shop-current-score" class="text-yellow-400 font-bold">0</span></p>
+        <div id="shop-list" class="shop-list">
+            <!-- Shop items will be generated here -->
+        </div>
+        <button id="close-shop-button" class="button mt-6 text-base">關閉商店 (繼續遊戲)</button>
+    </div>
+
+    <!-- 遊戲介面 -->
+    <div id="game-container" class="game-container hidden">
+        <div class="game-ui">
+            <div class="ui-section">
+                <!-- 生命值/護盾 -->
+                <span id="health-label">生命值/護盾</span>
+                <div class="stat-bar-container">
+                    <div id="health-bar" class="stat-bar health-bar" style="width: 100%;"></div>
+                    <div id="shield-bar" class="stat-bar shield-bar" style="width: 100%;"></div>
+                </div>
+            </div>
+            <div class="ui-section">
+                <span>彈藥</span>
+                <div class="stat-bar-container">
+                    <div id="ammo-bar" class="stat-bar ammo-bar" style="width: 100%;"></div>
+                </div>
+            </div>
+            <div class="ui-section">
+                <span>過熱</span>
+                <div class="stat-bar-container">
+                    <div id="overheat-bar" class="stat-bar overheat-bar" style="width: 0%;"></div>
+                </div>
+            </div>
+            <div class="ui-section">
+                <span id="score-display">分數: 0</span>
+                <span id="wave-display">波次: 1</span>
+                <!-- 商店按鈕 -->
+                <button id="shop-button" class="button p-2 text-sm">商店</button>
+                <!-- EMP 按鈕 -->
+                <button id="emp-button" class="button p-2 text-sm ml-2">EMP 脈衝</button>
+            </div>
+        </div>
+        <canvas id="gameCanvas"></canvas>
+        <div id="emp-effect"></div>
+    </div>
+
+    <div id="game-message" class="game-message"></div>
+
+    <script>
+        // 遊戲核心邏輯
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const startMenu = document.getElementById('start-menu');
+        const startButton = document.getElementById('start-button');
+        const gameOverMenu = document.getElementById('game-over-menu');
+        const restartButton = document.getElementById('restart-button');
+        const gameContainer = document.getElementById('game-container');
+        
+        // 商店 DOM 元素
+        const shopMenu = document.getElementById('shop-menu');
+        const shopButton = document.getElementById('shop-button');
+        const closeShopButton = document.getElementById('close-shop-button');
+        const shopList = document.getElementById('shop-list');
+        const shopCurrentScore = document.getElementById('shop-current-score');
+
+        // 狀態條 DOM 元素
+        const healthBar = document.getElementById('health-bar');
+        const shieldBar = document.getElementById('shield-bar'); 
+        const ammoBar = document.getElementById('ammo-bar');
+        const overheatBar = document.getElementById('overheat-bar');
+        
+        const scoreDisplay = document.getElementById('score-display');
+        const waveDisplay = document.getElementById('wave-display');
+        const gameMessage = document.getElementById('game-message');
+        const scoreText = document.getElementById('score-text');
+        const reasonText = document.getElementById('reason-text');
+        const empButton = document.getElementById('emp-button');
+        const empEffect = document.getElementById('emp-effect');
+
+        // 遊戲狀態變數
+        let gameRunning = false;
+        let isPaused = false; // 暫停狀態
+        let score = 0;
+        let wave = 1;
+        
+        let health = 100;
+        let maxHealth = 100;
+        let shield = 50;
+        let maxShield = 50; 
+        let shieldRegenRate = 0.5;
+        let shieldRegenDelay = 3000;
+        let lastDamageTime = 0;
+
+        let machineGun = {
+            ammo: 100,
+            maxAmmo: 100,
+            overheat: 0,
+            maxOverheat: 100,
+            overheatRate: 0.5,
+            cooldownRate: 0.3,
+            reloadTime: 2000, 
+            shooting: false,
+            canShoot: true,
+            damage: 5
+        };
+
+        const emp = {
+            canUse: true
+        };
+
+        const enemies = [];
+        const bullets = [];
+
+        // 滑鼠位置
+        let mouseX = 0;
+        let mouseY = 0;
+
+        // 敵人生成相關
+        let lastSpawnTime = 0;
+        let spawnInterval = 3000; // <--- 調整為 3000ms (3秒) 再次減少怪物數量
+        let nextWaveTime = 60000; 
+        let lastWaveTime = 0;
+
+        // 商店升級資料
+        const shopUpgrades = [
+            // 基礎費用從 100 降為 50
+            { id: 'health', name: '基地裝甲強化', cost: 50, effect: '最大生命值和護盾上限 +15', apply: () => { 
+                maxHealth += 15; health = Math.min(maxHealth, health + 15); 
+                maxShield += 15; shield = Math.min(maxShield, shield + 15);
+            }, currentLevel: 0, maxLevel: 5 },
+            // 基礎費用從 150 降為 80
+            { id: 'damage', name: '火砲威力升級', cost: 80, effect: '機槍傷害永久 +2', apply: () => { 
+                machineGun.damage += 2; 
+            }, currentLevel: 0, maxLevel: 5 },
+            // 基礎費用從 200 降為 120
+            { id: 'reload', name: '快速裝填系統', cost: 120, effect: '裝填時間 -300ms (最低 500ms)', apply: () => { 
+                machineGun.reloadTime = Math.max(500, machineGun.reloadTime - 300); 
+            }, currentLevel: 0, maxLevel: 3 }
+        ];
+
+        // 遊戲物件類
+        class Enemy {
+            constructor(x, y, type) {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.radius = 15;
+                this.color = '#8b949e';
+                this.baseSpeed = 0.5;
+                this.speed = this.baseSpeed;
+                this.health = 50;
+                this.maxHealth = 50;
+                this.armor = 0;
+
+                if (type === 'heavy') {
+                    this.radius = 25;
+                    this.color = '#c9d1d9';
+                    this.baseSpeed = 0.3;
+                    this.speed = this.baseSpeed;
+                    this.health = 200;
+                    this.maxHealth = 200;
+                    this.armor = 0.7;
+                } else if (type === 'bomber') {
+                    this.radius = 20;
+                    this.color = '#f85149';
+                    this.baseSpeed = 0.2;
+                    this.speed = this.baseSpeed;
+                    this.health = 80;
+                    this.maxHealth = 80;
+                    this.isBomb = true;
+                } else if (type === 'scout') {
+                    this.radius = 10;
+                    this.color = '#58a6ff';
+                    this.baseSpeed = 0.7;
+                    this.speed = this.baseSpeed;
+                    this.health = 30;
+                    this.maxHealth = 30;
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.closePath();
+
+                const healthPercent = this.health / this.maxHealth;
+                ctx.fillStyle = '#444c56';
+                ctx.fillRect(this.x - this.radius, this.y - this.radius - 10, this.radius * 2, 5);
+                ctx.fillStyle = '#f85149';
+                ctx.fillRect(this.x - this.radius, this.y - this.radius - 10, this.radius * 2 * healthPercent, 5);
+            }
+
+            update() {
+                const angle = Math.atan2(canvas.height / 2 - this.y, canvas.width / 2 - this.x);
+                this.x += Math.cos(angle) * this.speed;
+                this.y += Math.sin(angle) * this.speed;
+            }
+        }
+
+        class Bullet {
+            constructor(x, y, targetX, targetY) {
+                this.x = x;
+                this.y = y;
+                this.radius = 2;
+                this.color = '#ffffff';
+                this.speed = 10;
+                const angle = Math.atan2(targetY - y, targetX - x);
+                this.dx = Math.cos(angle) * this.speed;
+                this.dy = Math.sin(angle) * this.speed;
+            }
+
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.closePath();
+            }
+
+            update() {
+                this.x += this.dx;
+                this.y += this.dy;
+            }
+        }
+
+        // 遊戲初始化
+        function initGame() {
+            gameRunning = true;
+            isPaused = false;
+            score = 0;
+            wave = 1;
+            
+            health = maxHealth = 100;
+            shield = maxShield = 50;
+            machineGun.ammo = 100;
+            machineGun.overheat = 0;
+            machineGun.canShoot = true;
+            machineGun.damage = 5;
+            machineGun.reloadTime = 2000;
+
+            // 重置商店等級
+            shopUpgrades.forEach(u => u.currentLevel = 0); 
+            
+            enemies.length = 0;
+            bullets.length = 0;
+            spawnInterval = 3000; // 初始化為 3000ms
+            lastSpawnTime = Date.now();
+            lastWaveTime = Date.now();
+            lastDamageTime = 0; 
+            updateUI();
+        }
+
+        function updateUI() {
+            // 更新血條和護盾條
+            healthBar.style.width = `${(health / maxHealth) * 100}%`;
+            shieldBar.style.width = `${(shield / maxShield) * 100}%`; 
+
+            // 更新其他 UI
+            ammoBar.style.width = `${(machineGun.ammo / machineGun.maxAmmo) * 100}%`;
+            overheatBar.style.width = `${(machineGun.overheat / machineGun.maxOverheat) * 100}%`;
+            scoreDisplay.textContent = `分數: ${score}`;
+            waveDisplay.textContent = `波次: ${wave}`;
+        }
+
+        // 遊戲迴圈
+        let lastFrameTime = 0;
+        function gameLoop(timestamp) {
+            if (!gameRunning) return;
+
+            const deltaTime = timestamp - lastFrameTime;
+            lastFrameTime = timestamp;
+
+            // 遊戲暫停時只更新 UI，不更新遊戲邏輯
+            if (isPaused) {
+                updateUI();
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+
+            // 調整畫布大小
+            canvas.width = gameContainer.clientWidth;
+            canvas.height = gameContainer.clientHeight;
+
+            // 清除畫布
+            ctx.fillStyle = '#010409';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 畫機槍陣地 (玩家)
+            drawTurret();
+
+            // 生成敵人 (時間基於實際時間，不依賴幀率)
+            const now = Date.now();
+            if (now - lastSpawnTime > spawnInterval) {
+                spawnEnemy();
+                lastSpawnTime = now;
+            }
+            
+            // 檢查是否該進入下一波 (時間基於實際時間)
+            if (now - lastWaveTime > nextWaveTime) {
+                nextWave();
+                lastWaveTime = now;
+            }
+
+            // 護盾恢復邏輯
+            if (shield < maxShield && (now - lastDamageTime > shieldRegenDelay)) {
+                shield = Math.min(maxShield, shield + shieldRegenRate * (deltaTime / 16.67)); // 根據幀率調整恢復速度
+            }
+
+            // 更新和繪製敵人
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const enemy = enemies[i];
+                enemy.update();
+                enemy.draw();
+
+                // 敵人攻擊 (接觸基地)
+                const dx = canvas.width / 2 - enemy.x;
+                const dy = canvas.height / 2 - enemy.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < enemy.radius + 30) {
+                    let damage = enemy.isBomb ? 25 : 5;
+                    
+                    // 傷害處理: 優先扣除護盾
+                    if (shield > 0) {
+                        shield -= damage;
+                        if (shield < 0) {
+                            health += shield; 
+                            shield = 0;
+                        }
+                    } else {
+                        health -= damage;
+                    }
+                    
+                    lastDamageTime = now; 
+                    
+                    if (enemy.isBomb) {
+                        showMessage("自爆機造成了巨大傷害！", '#f85149');
+                    } else if (shield <= 0) {
+                        showMessage("護盾失效！生命值受損！", '#f85149'); 
+                    }
+
+                    enemies.splice(i, 1);
+                    
+                    if (health <= 0) {
+                        endGame("基地核心被摧毀了！");
+                    }
+                }
+            }
+
+            // 機槍冷卻
+            if (!machineGun.shooting && machineGun.overheat > 0) {
+                machineGun.overheat -= machineGun.cooldownRate * (deltaTime / 16.67);
+                if (machineGun.overheat < 0) machineGun.overheat = 0;
+            } else if (machineGun.overheat >= machineGun.maxOverheat) {
+                machineGun.canShoot = false;
+                showMessage("機槍過熱，暫時無法射擊！", '#f85149');
+                setTimeout(() => {
+                    machineGun.canShoot = true;
+                }, 1500);
+            }
+
+            // 更新和繪製子彈
+            for (let i = bullets.length - 1; i >= 0; i--) {
+                const bullet = bullets[i];
+                bullet.update();
+                bullet.draw();
+
+                // 子彈碰撞檢測
+                for (let j = enemies.length - 1; j >= 0; j--) {
+                    const enemy = enemies[j];
+                    const dx = bullet.x - enemy.x;
+                    const dy = bullet.y - enemy.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+
+                    if (distance < bullet.radius + enemy.radius) {
+                        bullets.splice(i, 1);
+                        let damageDealt = machineGun.damage * (1 - enemy.armor);
+                        enemy.health -= damageDealt;
+                        if (enemy.health <= 0) {
+                            score += (enemy.type === 'heavy' ? 10 : (enemy.type === 'scout' ? 3 : 5));
+                            enemies.splice(j, 1);
+                        }
+                        break;
+                    }
+                }
+
+                // 移除超出畫布的子彈
+                if (bullet.x < 0 || bullet.x > canvas.width || bullet.y < 0 || bullet.y > canvas.height) {
+                    bullets.splice(i, 1);
+                }
+            }
+
+            updateUI();
+            requestAnimationFrame(gameLoop);
+        }
+
+        // 射擊邏輯 (單獨的函數，用於連射)
+        function tryShoot() {
+            if (isPaused || !gameRunning) return;
+
+            if (machineGun.shooting && machineGun.canShoot) {
+                if (machineGun.ammo > 0) {
+                    shootBullet();
+                    machineGun.ammo--;
+                    machineGun.overheat += machineGun.overheatRate;
+                    
+                    // 模擬射速：每 100ms 射擊一次
+                    setTimeout(tryShoot, 100); 
+                } else {
+                    showMessage("彈藥耗盡，正在重新裝填...", '#fcd95c');
+                    machineGun.canShoot = false;
+                    setTimeout(() => {
+                        machineGun.ammo = machineGun.maxAmmo;
+                        machineGun.canShoot = true;
+                    }, machineGun.reloadTime);
+                }
+            }
+        }
+
+
+        // 畫機槍
+        function drawTurret() {
+            const turretX = canvas.width / 2;
+            const turretY = canvas.height / 2;
+            const turretRadius = 40;
+
+            // 畫機槍本體
+            ctx.beginPath();
+            ctx.arc(turretX, turretY, turretRadius, 0, Math.PI * 2);
+            ctx.fillStyle = '#444c56';
+            ctx.fill();
+            ctx.closePath();
+
+            // 畫砲管
+            const angle = Math.atan2(mouseY - turretY, mouseX - turretX);
+            const barrelLength = 60;
+            const barrelWidth = 15;
+
+            ctx.save();
+            ctx.translate(turretX, turretY);
+            ctx.rotate(angle);
+            ctx.fillStyle = '#21262d';
+            ctx.fillRect(turretRadius, -barrelWidth / 2, barrelLength, barrelWidth);
+            ctx.restore();
+        }
+
+        function spawnEnemy() {
+            const side = Math.floor(Math.random() * 4); // 0:上, 1:右, 2:下, 3:左
+            let x, y;
+            const enemyTypes = ['normal', 'scout', 'heavy', 'bomber'];
+            const type = enemyTypes[Math.floor(Math.random() * enemyTypes.length)];
+
+            switch (side) {
+                case 0: // 上
+                    x = Math.random() * canvas.width;
+                    y = -50;
+                    break;
+                case 1: // 右
+                    x = canvas.width + 50;
+                    y = Math.random() * canvas.height;
+                    break;
+                case 2: // 下
+                    x = Math.random() * canvas.width;
+                    y = canvas.height + 50;
+                    break;
+                case 3: // 左
+                    x = -50;
+                    y = Math.random() * canvas.height;
+                    break;
+            }
+            enemies.push(new Enemy(x, y, type));
+        }
+
+        function shootBullet() {
+            const turretX = canvas.width / 2;
+            const turretY = canvas.height / 2;
+            bullets.push(new Bullet(turretX, turretY, mouseX, mouseY));
+        }
+
+        function nextWave() {
+            wave++;
+            showMessage(`進入第 ${wave} 波`, '#7ee787');
+            // 每波間隔時間持續減少，但最低為 200ms
+            spawnInterval = Math.max(200, spawnInterval - 50); 
+            machineGun.damage += 0.5;
+        }
+
+        function showMessage(message, color) {
+            gameMessage.textContent = message;
+            gameMessage.style.color = color;
+            gameMessage.style.opacity = '1';
+            setTimeout(() => {
+                gameMessage.style.opacity = '0';
+            }, 2000);
+        }
+
+        function endGame(reason) {
+            gameRunning = false;
+            gameContainer.classList.add('hidden');
+            gameOverMenu.classList.remove('hidden');
+            scoreText.textContent = `你的分數: ${score}`;
+            reasonText.textContent = reason;
+        }
+
+        function activateEMP() {
+            if (isPaused || !gameRunning) return;
+            
+            showMessage("EMP 脈衝啟動！", '#58a6ff');
+
+            // 視覺效果
+            empEffect.style.backgroundColor = 'rgba(255, 255, 255, 0.5)';
+            setTimeout(() => {
+                empEffect.style.backgroundColor = 'rgba(255, 255, 255, 0)';
+            }, 100);
+
+            // 暫時停止所有敵人
+            enemies.forEach(enemy => {
+                enemy.speed = 0;
+            });
+
+            // 幾秒後恢復敵人速度
+            setTimeout(() => {
+                enemies.forEach(enemy => {
+                    // 恢復到敵人原來的速度
+                    enemy.speed = enemy.baseSpeed; 
+                });
+            }, 3000); // 3秒癱瘓時間
+        }
+        
+        // --- 商店邏輯 ---
+
+        function renderShop() {
+            shopCurrentScore.textContent = score;
+            shopList.innerHTML = '';
+
+            shopUpgrades.forEach(upgrade => {
+                const currentUpgrade = shopUpgrades.find(u => u.id === upgrade.id);
+                const isMaxLevel = currentUpgrade.currentLevel >= currentUpgrade.maxLevel;
+                
+                // 動態調整下一級的費用 (從 50 調整為 30，讓升級更便宜)
+                const effectiveCost = upgrade.cost + (currentUpgrade.currentLevel * 30);
+                const canAfford = score >= effectiveCost;
+
+                const itemDiv = document.createElement('div');
+                itemDiv.className = 'shop-item';
+                itemDiv.innerHTML = `
+                    <div class="item-details">
+                        <h4>${upgrade.name} (Lv. ${currentUpgrade.currentLevel}${isMaxLevel ? ' - MAX' : ''})</h4>
+                        <p>${upgrade.effect}</p>
+                        <p class="text-xs mt-1 text-gray-500">當前效果: ${
+                            upgrade.id === 'health' ? `HP/Shield +${currentUpgrade.currentLevel * 15}` : 
+                            upgrade.id === 'damage' ? `傷害 +${currentUpgrade.currentLevel * 2}` : 
+                            upgrade.id === 'reload' ? `裝填 -${currentUpgrade.currentLevel * 300}ms` : ''
+                        }</p>
+                    </div>
+                    <button id="buy-${upgrade.id}" 
+                            class="button ml-4 text-sm whitespace-nowrap" 
+                            data-id="${upgrade.id}" 
+                            data-cost="${effectiveCost}"
+                            ${!canAfford || isMaxLevel ? 'disabled' : ''}>
+                        ${isMaxLevel ? '已達最大等級' : `購買 (${effectiveCost} 分數)`}
+                    </button>
+                `;
+                shopList.appendChild(itemDiv);
+
+                // 綁定購買按鈕事件
+                const buyButton = document.getElementById(`buy-${upgrade.id}`);
+                if (buyButton) {
+                    buyButton.addEventListener('click', handlePurchase);
+                }
+            });
+        }
+
+        function handlePurchase(event) {
+            const button = event.currentTarget;
+            const upgradeId = button.getAttribute('data-id');
+            const cost = parseInt(button.getAttribute('data-cost'));
+            
+            const upgrade = shopUpgrades.find(u => u.id === upgradeId);
+
+            if (score >= cost && upgrade && upgrade.currentLevel < upgrade.maxLevel) {
+                score -= cost;
+                upgrade.apply();
+                upgrade.currentLevel++;
+                
+                showMessage(`成功購買 ${upgrade.name}！`, '#7ee787');
+                
+                renderShop();
+                updateUI();
+            } else if (upgrade.currentLevel >= upgrade.maxLevel) {
+                 showMessage(`[${upgrade.name}] 已達最大等級！`, '#fcd95c');
+            } else {
+                 showMessage(`分數不足！需要 ${cost} 分數。`, '#f85149');
+            }
+        }
+
+        function openShop() {
+            if (!gameRunning) return;
+            isPaused = true;
+            shopMenu.classList.remove('hidden');
+            renderShop();
+        }
+
+        function closeShop() {
+            isPaused = false;
+            shopMenu.classList.add('hidden');
+        }
+
+        // --- 事件監聽 ---
+        canvas.addEventListener('mousemove', (e) => {
+            if (isPaused) return; 
+            const rect = canvas.getBoundingClientRect();
+            mouseX = e.clientX - rect.left;
+            mouseY = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener('mousedown', () => {
+            if (gameRunning && !isPaused) {
+                machineGun.shooting = true;
+                // 啟動射擊，使用 setTimeout 模擬射速
+                tryShoot(); 
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            machineGun.shooting = false;
+        });
+
+        startButton.addEventListener('click', () => {
+            startMenu.classList.add('hidden');
+            gameContainer.classList.remove('hidden');
+            initGame();
+            requestAnimationFrame(gameLoop);
+        });
+
+        restartButton.addEventListener('click', () => {
+            gameOverMenu.classList.add('hidden');
+            gameContainer.classList.remove('hidden');
+            initGame();
+            requestAnimationFrame(gameLoop);
+        });
+        
+        empButton.addEventListener('click', activateEMP);
+        shopButton.addEventListener('click', openShop);
+        closeShopButton.addEventListener('click', closeShop);
+
+
+        // 首次加載時顯示主選單
+        window.onload = () => {
+            startMenu.classList.remove('hidden');
+            canvas.width = gameContainer.clientWidth;
+            canvas.height = gameContainer.clientHeight;
+        };
+
+    </script>
+</body>
+</html>
